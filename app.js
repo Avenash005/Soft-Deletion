@@ -28,4 +28,14 @@ app.listen(PORT, () => {
   console.log(`Server running on http://localhost:${PORT}`);
 });
 
+// Fake Auth Middleware (ADD THIS ABOVE ROUTES)
+app.use((req, res, next) => {
+  req.user = {
+    id: 1,
+    tenant_id: 1,
+    role: "Admin" // change to Manager / User to test
+  };
+  next();
+});
+
 module.exports = app;

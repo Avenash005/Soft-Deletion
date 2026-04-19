@@ -2,53 +2,54 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 
-// GET all accounts in the system
+function filterAccount(account, role, userId) {
+  if (role === "Admin") return account;
+
+  if (role === "Manager") {
+    const { balance, ...safe } = account;
+    return safe;
+  }
+
+  if (role === "User") {
+    if (account.user_id !== userId) return null;
+    return {
+      id: account.id,
+      account_type: account.account_type
+    };
+  }
+}
+
+// GET accounts
 router.get('/', async (req, res) => {
   try {
-    const { rows } = await db.query('SELECT * FROM accounts');
-    res.json(rows);
-  } catch (err) {
-    res.status(500).json({ error: 'Database execution error' });
+    const { rows } = await db.query(
+      'SELECT * FROM accounts WHERE tenant_id = $1',
+      [req.user.tenant_id]
+    );
+
+    const filtered = rows
+      .map(a => filterAccount(a, req.user.role, req.user.id))
+      .filter(Boolean);
+
+    res.json(filtered);
+  } catch {
+    res.status(500).json({ error: 'Database error' });
   }
 });
 
-// GET user accounts by user_id
-router.get('/user/:userId', async (req, res) => {
-  try {
-    const { rows } = await db.query('SELECT * FROM accounts WHERE user_id = $1', [req.params.userId]);
-    res.json(rows);
-  } catch (err) {
-    res.status(500).json({ error: 'Database retrieval error' });
-  }
-});
-
-// CREATE a new account for a user
+// CREATE account
 router.post('/', async (req, res) => {
   const { user_id, account_type, balance } = req.body;
+
   try {
     const { rows } = await db.query(
-      'INSERT INTO accounts (user_id, account_type, balance) VALUES ($1, $2, $3) RETURNING *',
-      [user_id, account_type, balance]
+      'INSERT INTO accounts (tenant_id, user_id, account_type, balance) VALUES ($1, $2, $3, $4) RETURNING *',
+      [req.user.tenant_id, user_id, account_type, balance]
     );
-    res.status(201).json(rows[0]);
-  } catch (err) {
-    res.status(500).json({ error: 'Account creation failed' });
-  }
-});
 
-// DELETE single account permanently from the system
-router.delete('/:id', async (req, res) => {
-  try {
-    // Hard DELETE from accounts table
-    const { rowCount } = await db.query('DELETE FROM accounts WHERE id = $1', [req.params.id]);
-    
-    if (rowCount === 0) {
-      return res.status(404).json({ error: 'Account not found' });
-    }
-    
-    res.json({ message: 'Account permanently deleted from LedgerApp' });
-  } catch (err) {
-    res.status(500).json({ error: 'Delete operation failed' });
+    res.status(201).json(rows[0]);
+  } catch {
+    res.status(500).json({ error: 'Account creation failed' });
   }
 });
 

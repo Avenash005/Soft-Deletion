@@ -2,54 +2,54 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 
-// GET all users in the system
+// RBAC filter
+function filterUser(user, role, currentUserId) {
+  if (role === "Admin") return user;
+
+  if (role === "Manager") {
+    return user;
+  }
+
+  if (role === "User") {
+    if (user.id !== currentUserId) return null;
+    return {
+      id: user.id,
+      name: user.name
+    };
+  }
+}
+
+// GET users (tenant-safe)
 router.get('/', async (req, res) => {
   try {
-    const { rows } = await db.query('SELECT * FROM users');
-    res.json(rows);
-  } catch (err) {
-    res.status(500).json({ error: 'Database execution error' });
+    const { rows } = await db.query(
+      'SELECT * FROM users WHERE tenant_id = $1',
+      [req.user.tenant_id]
+    );
+
+    const filtered = rows
+      .map(u => filterUser(u, req.user.role, req.user.id))
+      .filter(Boolean);
+
+    res.json(filtered);
+  } catch {
+    res.status(500).json({ error: 'Database error' });
   }
 });
 
-// GET single user details by ID
-router.get('/:id', async (req, res) => {
-  try {
-    const { rows } = await db.query('SELECT * FROM users WHERE id = $1', [req.params.id]);
-    if (rows.length === 0) return res.status(404).json({ error: 'User not found' });
-    res.json(rows[0]);
-  } catch (err) {
-    res.status(500).json({ error: 'Database retrieval error' });
-  }
-});
-
-// CREATE a new user
+// CREATE user
 router.post('/', async (req, res) => {
-  const { name, email } = req.body;
+  const { name, email, role } = req.body;
+
   try {
     const { rows } = await db.query(
-      'INSERT INTO users (name, email) VALUES ($1, $2) RETURNING *',
-      [name, email]
+      'INSERT INTO users (tenant_id, name, email, role) VALUES ($1, $2, $3, $4) RETURNING *',
+      [req.user.tenant_id, name, email, role || "User"]
     );
-    res.status(201).json(rows[0]);
-  } catch (err) {
-    res.status(500).json({ error: 'User creation failed' });
-  }
-});
 
-// DELETE user permanently from the system
-router.delete('/:id', async (req, res) => {
-  try {
-    // Hard DELETE from users table
-    const { rowCount } = await db.query('DELETE FROM users WHERE id = $1', [req.params.id]);
-    
-    if (rowCount === 0) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-    
-    res.json({ message: 'User permanently deleted from LedgerApp' });
-  } catch (err) {
-    res.status(500).json({ error: 'Delete operation failed' });
+    res.status(201).json(rows[0]);
+  } catch {
+    res.status(500).json({ error: 'User creation failed' });
   }
 });
 

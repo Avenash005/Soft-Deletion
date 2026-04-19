@@ -67,3 +67,11 @@ Welcome to the LedgerApp starter repository! This is a core financial API design
 - **Node.js + Express**
 - **PostgreSQL**
 - **pg (node-postgres)** for raw SQL execution
+
+
+## 🔐 Security Improvements
+
+- Added multi-tenant isolation using tenant_id
+- Implemented role-based access control (Admin, Manager, User)
+- Sensitive fields (balance, transaction amount) are filtered
+- All queries scoped using tenant_id
