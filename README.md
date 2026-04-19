@@ -75,3 +75,5 @@ Welcome to the LedgerApp starter repository! This is a core financial API design
 - Implemented role-based access control (Admin, Manager, User)
 - Sensitive fields (balance, transaction amount) are filtered
 - All queries scoped using tenant_id
+
+#####
